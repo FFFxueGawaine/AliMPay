@@ -90,10 +90,17 @@ export function createOrder(database: AppDatabase, rawInput: CreateOrderInput): 
 
     let payableAmountCents = input.requestedAmountCents;
     if (collectionMode === "business_qr") {
-      const maxOffset = Math.max(1, Math.min(99, getSetting(database, "surcharge_max_cents", 99)));
+      // Instances sharing one Alipay account must use disjoint tail bands, or one payment matches orders on both.
+      // Negative tails are tried first (-1, -2, ...): other instances allocate +1 upward, so those never collide.
+      const minOffset = Math.max(-99, Math.min(99, getSetting(database, "surcharge_min_cents", 1)));
+      const maxOffset = Math.max(minOffset, Math.min(99, getSetting(database, "surcharge_max_cents", 99)));
+      const offsets: number[] = [];
+      for (let offset = -1; offset >= minOffset; offset -= 1) offsets.push(offset);
+      for (let offset = Math.max(1, minOffset); offset <= maxOffset; offset += 1) offsets.push(offset);
       let allocated = false;
-      for (let offset = 1; offset <= maxOffset; offset += 1) {
+      for (const offset of offsets) {
         const candidate = input.requestedAmountCents + offset;
+        if (candidate <= 0) continue;
         const occupied = database.query("SELECT 1 FROM amount_reservations WHERE amount_cents = ? LIMIT 1").get(candidate);
         if (!occupied) {
           payableAmountCents = candidate;

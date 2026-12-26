@@ -22,6 +22,13 @@ describe("order allocation and idempotency", () => {
     expect(new Set(orders.map((order) => order.payable_amount_cents)).size).toBe(3);
   });
 
+  it("allocates negative tails first when surcharge_min_cents is negative", () => {
+    ({ database } = configuredDatabase());
+    setSetting(database, "surcharge_min_cents", -2);
+    const orders = [1, 2, 3].map((index) => createOrder(database!, orderInput(index)).order);
+    expect(orders.map((order) => order.payable_amount_cents)).toEqual([99, 98, 101]);
+  });
+
   it("returns an identical duplicate and rejects an immutable conflict", () => {
     ({ database } = configuredDatabase());
     const first = createOrder(database, orderInput(1));
