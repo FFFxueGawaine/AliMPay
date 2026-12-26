@@ -16,8 +16,9 @@ export function paymentConfirmation(data: CheckoutData | undefined, token: strin
   return {
     key: data ? JSON.stringify([token, data.trade_no, data.requested_money, data.payable_money, data.collection_mode, data.payment_uri]) : "",
     canPay: Boolean(data && validAmount && data.status === "pending" && now < Date.parse(data.expires_at) && now < Date.parse(data.monitor_until)),
-    adjustment: adjustment > 0 ? `${Math.floor(adjustment / 100)}.${String(adjustment % 100).padStart(2, "0")}` : null,
-    isIdentificationAmount: data?.collection_mode === "business_qr" && adjustment > 0,
+    adjustment: adjustment ? `${Math.floor(Math.abs(adjustment) / 100)}.${String(Math.abs(adjustment) % 100).padStart(2, "0")}` : null,
+    adjustmentNegative: adjustment < 0,
+    isIdentificationAmount: data?.collection_mode === "business_qr" && adjustment !== 0,
     amountInWords: validAmount ? `${yuan} 元${jiao ? ` ${jiao} 角` : ""}${fen ? ` ${fen} 分` : ""}${!jiao && !fen ? "整" : ""}` : "",
     mistakenMoney: validAmount && !jiao && fen ? `${yuan}.${fen}0` : null,
   };

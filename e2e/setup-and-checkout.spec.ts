@@ -93,8 +93,17 @@ test("first-run setup, key generation, QR upload and public checkout", async ({ 
   const order = JSON.parse(responseText) as { code: number; payurl: string };
   expect(order.code).toBe(1);
   await page.goto(order.payurl);
-  await expect(page.getByRole("heading", { name: "¥1.01" })).toBeVisible({ timeout: 12_000 });
-  await expect(page.getByAltText("支付宝经营码")).toBeVisible();
+  await expect(page.getByRole("dialog").getByText("¥1.01")).toBeVisible({ timeout: 12_000 });
+  const qrCode = page.getByAltText("支付宝经营码");
+  const showCode = page.getByRole("button", { name: /显示\s*付款码/ });
+  await page.getByLabel("输入付款金额").fill("1.00");
+  await showCode.click({ force: true });
+  await expect(page.getByRole("alert")).toContainText("金额不对");
+  await expect(qrCode).toHaveCount(0);
+  await page.getByLabel("输入付款金额").fill("");
+  for (const key of ["1", "小数点", "0", "1"]) await page.getByRole("button", { name: key, exact: true }).click();
+  await showCode.click();
+  await expect(qrCode).toBeVisible();
 });
 
 test("mobile navigation is usable and transfer checkout opens Alipay", async ({ page }, testInfo) => {
@@ -153,6 +162,8 @@ test("mobile navigation is usable and transfer checkout opens Alipay", async ({ 
     form.submit();
   }, fields);
 
+  await page.getByLabel("输入付款金额").fill("0.01");
+  await page.getByRole("button", { name: /显示\s*付款码/ }).click();
   await expect(page).toHaveURL(/^https:\/\/render\.alipay\.com\/p\/s\/i\?scheme=/);
   const transferScheme = new URL(page.url()).searchParams.get("scheme") ?? "";
   expect(transferScheme).toMatch(/^alipays:\/\/platformapi\/startapp\?appId=09999988/);
